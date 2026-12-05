@@ -65,8 +65,21 @@ def suggest_slots(
     step_min: int = 30,
     limit: int = 3,
 ) -> list[tuple[datetime, datetime]]:
-    """Free slots on the requested local day, nearest to the requested start first."""
+    """Free slots on the requested local day.
+
+    Order: the single closest slot first, then the closest slot on the *other* side of the
+    requested time (so the user sees both an earlier and a later option when both exist),
+    then the remaining slots by closeness.
+    """
     day = requested_start.astimezone(resolve_tz(tz)).date()
     cands = free_slots(day, duration, busy, tz, now, work_start, work_end, step_min)
     cands.sort(key=lambda se: (abs((se[0] - requested_start).total_seconds()), se[0]))
-    return cands[:limit]
+    if not cands or limit <= 0:
+        return []
+    picked = [cands[0]]
+    first_is_earlier = cands[0][0] < requested_start
+    other_side = next((c for c in cands[1:] if (c[0] < requested_start) != first_is_earlier), None)
+    if other_side and limit > 1:
+        picked.append(other_side)
+    picked += [c for c in cands if c not in picked][: max(0, limit - len(picked))]
+    return picked
