@@ -50,8 +50,9 @@ class CalendarClient:
         if not self.base_url:
             return "Configuration error: CALENDAR_API_URL is not set in the Claude Desktop MCP config."
         if not self.api_key:
-            return ("Configuration error: CALENDAR_API_KEY is not set. Generate a key on the web app's "
-                    "'Connect Claude' page and add it to claude_desktop_config.json.")
+            return ("No API key. Generate one on the web app's 'Connect Claude' page, then either set "
+                    "CALENDAR_API_KEY in claude_desktop_config.json (local) or send it to the hosted /mcp "
+                    "endpoint as 'Authorization: Bearer sk_cal_...' or '?key=sk_cal_...'.")
         return None
 
     async def _call(self, method: str, path: str, **kw) -> httpx.Response:

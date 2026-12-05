@@ -59,7 +59,7 @@ Optional, if time allows: *"Move my client call to 5 PM"*, then *"Cancel my clie
 4. Drag that event onto User A's meeting → it **snaps back** and the conflict editor opens.
 
 ### 3:40 – 4:00 · Wrap-up
-> "Everything goes through one FastAPI backend on Railway. It checks Google Calendar live across all users, timezone-aware, treats back-to-back as fine, and stores who did what plus a conflict log in MongoDB. 47 automated tests cover the conflict and slot logic. Thanks!"
+> "Everything goes through one FastAPI backend on Railway. It checks Google Calendar live across all users, timezone-aware, treats back-to-back as fine, and stores who did what plus a conflict log in MongoDB. 54 automated tests cover the conflict and slot logic, and the same MCP server is also hosted over HTTPS. Thanks!"
 
 ## Checklist the video must show (from the brief)
 - [ ] Both Google accounts add, edit and remove (voice in Claude and/or the Vercel UI)

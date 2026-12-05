@@ -26,11 +26,12 @@
 | 8 | **Dependency major-version drift.** `npm install` pulled `@fullcalendar/react@7` alongside `core@6`, and `pip install mcp` pulled **MCP SDK 2.x**, where `FastMCP` was renamed. | Caught while installing, before any runtime error. | Pinned FullCalendar to `6.1.22` across all packages and `mcp>=1.2,<2`. |
 | 9 | **`.env.example` silently ignored.** The `.env*` rule from create-next-app also excluded the template reviewers need. | Caught with `git check-ignore`. | Added `!.env.example`. Checked that only templates are tracked. |
 | 10 | **Deployment configuration traps.** Railway's config-as-code path doesn't follow the root directory. Vercel built from the repo root (`NEXT_PUBLIC_…` / "No Next.js version detected"). Vercel refuses `NEXT_PUBLIC_*` variables as *Secret*. Claude Desktop from the Microsoft Store keeps its config in `%LOCALAPPDATA%\Claude-Data\…`, not `%APPDATA%\Claude`. | Each failed visibly during deploy. | Documented the exact settings in the README. `switch_user.py` finds the Store-install config path itself. |
+| 12 | **Hosted MCP would have rejected every request with `421 Invalid Host header`.** FastMCP defaults to `host=127.0.0.1`, which silently enables DNS-rebinding protection that allows only `localhost` Host headers, so a public Railway domain would always fail. | Caught by the new HTTP integration test before deploying. | Listen on `0.0.0.0`. The Host allow-list can be re-enabled with `MCP_ALLOWED_HOSTS`. Also reset the per-app session manager, which can start only once. Tests: `tests/test_http.py`. |
 | 11 | **A diagnostic script printed a credential.** A check meant to mask the MongoDB URI printed the raw value because the variable held only a password, not a URL. | Found right away while reviewing the output. | Every later diagnostic reports only "set / length / format OK" and never prints values. The URI was rebuilt in code without echoing it. |
 
 ## 3. Automated test results
 
-Run with `pytest -v` in `backend/` and `mcp_server/`. **47 passed, 0 failed.**
+Run with `pytest -v` in `backend/` and `mcp_server/`. **54 passed, 0 failed** (backend 37, MCP 17).
 
 ### Backend (37): conflict engine, slot suggestions, API
 ```
@@ -73,7 +74,7 @@ test_api.py        test_requires_auth                        PASSED
 test_health.py     test_health                               PASSED
 ```
 
-### MCP server (10)
+### MCP server (17)
 ```
 test_create_conflict_is_text_with_owner_and_options  PASSED  (no exception; owner, range, numbered options, exact start/end)
 test_create_success                                  PASSED
@@ -85,6 +86,13 @@ test_bad_key_and_reauth_messages                     PASSED
 test_current_context_has_dates                       PASSED
 test_list_rejects_bad_dates[11-01-2027]              PASSED
 test_list_rejects_bad_dates[tomorrow]                PASSED
+test_http.py: test_extract_key_from_bearer_header    PASSED
+              test_extract_key_from_query_param      PASSED
+              test_header_wins_over_query_and_non_keys_ignored PASSED
+              test_health                            PASSED
+              test_tools_list_over_http              PASSED  (real JSON-RPC initialize + tools/list on /mcp)
+              test_tool_call_uses_the_callers_key    PASSED  (Bearer and ?key= each reach the backend as that user)
+              test_tool_call_without_key_explains    PASSED
 ```
 
 **How the tests are isolated:** API tests swap Google Calendar for an in-memory fake that records `creator.email` per user, MongoDB for `mongomock-motor`, and Google ID-token verification for fixed test identities. They cover the full HTTP layer without touching real accounts. MCP tests use `httpx.MockTransport`.
@@ -92,4 +100,5 @@ test_list_rejects_bad_dates[tomorrow]                PASSED
 ### Live / end-to-end checks performed
 - `curl` against the deployed backend: `/health` 200; unauthenticated, bad-JWT and bad-API-key requests all return 401; Google ID-token verification is active; CORS preflight for GET, POST, PATCH and DELETE passes for the Vercel origin.
 - MCP server started over **real stdio** with the official MCP client: 6 tools listed, and a live call to the Railway backend round-tripped.
+- **Hosted MCP** at `https://easygoing-wonder-production-25bf98d6.up.railway.app/mcp`, tested live with the official MCP client: 6 tools; User A's key resolves to User A and User B's to User B (Bearer header and `?key=`); no key returns guidance.
 - Two-user manual tests on Vercel and in Claude Desktop, checked against MongoDB records: `created_via=mcp` events, a delete, and a cross-user conflict whose log moved from `rejected` to `rebooked` after the user accepted a suggested slot.

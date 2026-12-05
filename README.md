@@ -14,15 +14,18 @@ Every create or edit goes through one **FastAPI backend** (on Railway). The back
 | Backend API (Railway, HTTPS) | https://shared-calendar-production-3e9d641f.up.railway.app |
 | Interactive API docs | https://shared-calendar-production-3e9d641f.up.railway.app/docs |
 | Health check | https://shared-calendar-production-3e9d641f.up.railway.app/health |
+| **Hosted MCP server** (Streamable HTTP) | https://easygoing-wonder-production-25bf98d6.up.railway.app/mcp |
 
 ---
 
 ## Architecture
 
 ```
- Claude Desktop ──stdio──► mcp_server/ (Python, runs locally per user)
-  (voice: Win+H)               │  HTTPS + Bearer sk_cal_<personal API key>
-                               ▼
+ Claude Desktop ──stdio──► mcp_server/ (local)  ─┐
+  (voice: Win+H)                                 │ HTTPS + Bearer sk_cal_<personal API key>
+ Any MCP client ──HTTPS /mcp──► mcp_server/ on   │
+  (claude.ai connector,         Railway (hosted) ─┤
+   Claude Desktop via URL)                        ▼
  Next.js on Vercel ──HTTPS + Bearer <backend JWT>──► FastAPI on Railway ──► Google Calendar API v3
   (Auth.js Google sign-in)                              │                 (acts as the requesting user
                                                         ▼                  via their own refresh token)
@@ -58,7 +61,7 @@ backend/            FastAPI app
   tests/              37 pytest tests (pure logic + API with fake Google + in-memory Mongo)
   Dockerfile, railway.json
 frontend/           Next.js 15 + Tailwind + FullCalendar + SWR + Auth.js (no AI UI)
-mcp_server/         MCP server (stdio): server.py, calendar_client.py, switch_user.py, tests/
+mcp_server/         MCP server, stdio + hosted Streamable HTTP: server.py, calendar_client.py, switch_user.py, Dockerfile, tests/
 skills/shared-calendar/SKILL.md   workflow guide for Claude
 plugin/.claude-plugin/plugin.json manifest to install the skill as a Claude plugin
 docs/               AI_REPORT.md, DEMO_SCRIPT.md, design spec and plan
@@ -156,6 +159,12 @@ pytest                         # 10 tests
 3. **Skill:** zip `plugin/.claude-plugin/plugin.json` together with `skills/shared-calendar/SKILL.md` (keeping those paths) and use *Plugins → Add → Upload plugin*. On builds that have *Customize → Skills → Upload a skill*, upload a zip of the `shared-calendar/` folder instead.
 4. **Two users on one PC:** put both keys in `mcp_server/.env.users` (git-ignored: `USER_A_KEY=…`, `USER_B_KEY=…`), then run `python switch_user.py A` or `B` and restart Claude Desktop.
 
+**Hosted option (no local Python needed):** the same server runs at **`https://easygoing-wonder-production-25bf98d6.up.railway.app/mcp`** (Railway service with Root Directory `/mcp_server`, Config File `/mcp_server/railway.json`, variables `CALENDAR_API_URL` and `DEFAULT_TZ`; no key is stored on the server). Every request authenticates as its caller:
+- `Authorization: Bearer sk_cal_…`, for clients that can send headers, e.g. Claude Desktop through `npx mcp-remote https://easygoing-wonder-production-25bf98d6.up.railway.app/mcp --header "Authorization: Bearer sk_cal_…"`
+- `https://easygoing-wonder-production-25bf98d6.up.railway.app/mcp?key=sk_cal_…`, for clients that can't send headers, e.g. a claude.ai **custom connector** (Settings → Connectors → Add custom connector). The key acts as a password in the URL, so keep that URL private.
+
+Set `MCP_ALLOWED_HOSTS` to the service's domain to turn on the SDK's DNS-rebinding Host check.
+
 **MCP tools:** `get_current_context`, `list_events`, `create_event`, `update_event`, `delete_event`, `find_free_slots`. A conflict is returned as a normal tool result (`CONFLICT: … 1. … 2. …`), so Claude explains it and books the user's chosen option on the next turn.
 
 Voice examples (Windows Voice Typing **Win+H**, or the Claude app's mic):
@@ -177,7 +186,7 @@ Voice examples (Windows Voice Typing **Win+H**, or the Claude app's mic):
 - CORS is limited to the configured frontend origins.
 
 ## Tests
-`backend`: 37 tests. `mcp_server`: 10 tests. Results and the bugs found while building are in [docs/AI_REPORT.md](docs/AI_REPORT.md).
+`backend`: 37 tests. `mcp_server`: 17 tests (including a JSON-RPC round trip over the hosted `/mcp` transport). Results and the bugs found while building are in [docs/AI_REPORT.md](docs/AI_REPORT.md).
 
 ## Known limitations
 - The write lock is per process. Running several backend instances would need a distributed lock, such as a Mongo lease or Redis.
