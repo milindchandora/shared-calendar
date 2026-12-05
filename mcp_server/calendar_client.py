@@ -7,6 +7,7 @@ from zoneinfo import ZoneInfo
 
 import httpx
 
+API_KEY_PREFIX = "sk_cal_"
 ALIASES = {"IST": "Asia/Kolkata", "UTC": "UTC", "GMT": "UTC"}
 
 
