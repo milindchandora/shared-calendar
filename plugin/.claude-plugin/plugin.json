@@ -1,0 +1,6 @@
+{
+  "name": "shared-calendar",
+  "version": "1.0.0",
+  "description": "Add, edit, reschedule and remove events on the team's shared Google Calendar by voice or text, with cross-user conflict alerts and alternative time slots. Pairs with the shared-calendar MCP server.",
+  "author": { "name": "milindchandora" }
+}
