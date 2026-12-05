@@ -49,6 +49,16 @@ def test_cross_user_conflict_returns_owner_and_suggestions(client, db):
     assert log["resolution"] == "rebooked"
 
 
+def test_conflict_on_past_day_explains_no_suggestions(client):
+    a, b = login(client, "tok-a"), login(client, "tok-b")
+    past = {"title": "A", "start": "2026-01-05T14:00", "end": "2026-01-05T15:00", "timezone": IST}
+    assert client.post("/events", json=past, headers=a).status_code == 201
+    r = client.post("/events", json={**past, "title": "B"}, headers=b)
+    assert r.status_code == 409
+    assert r.json()["suggestions"] == []
+    assert "already passed" in r.json()["message"]
+
+
 def test_back_to_back_allowed(client):
     a, b = login(client, "tok-a"), login(client, "tok-b")
     client.post("/events", json=ev("A", "14:00", "15:00"), headers=a)

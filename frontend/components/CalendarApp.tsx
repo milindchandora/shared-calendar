@@ -26,6 +26,8 @@ export default function CalendarApp({ token, me }: { token: string; me: AppUser 
   const [modal, setModal] = useState<ModalState | null>(null);
   const [toast, setToast] = useState<{ text: string; kind: "ok" | "err" } | null>(null);
   const [lastSync, setLastSync] = useState<number | null>(null);
+  const [syncVersion, setSyncVersion] = useState(0);
+  const dragging = useRef(false);
   const [, setTick] = useState(0);
   const tz = useMemo(() => browserTz(), []);
 
@@ -38,7 +40,12 @@ export default function CalendarApp({ token, me }: { token: string; me: AppUser 
     refreshInterval: POLL_MS,
     revalidateOnFocus: true,
     keepPreviousData: true,
-    onSuccess: () => setLastSync(Date.now()),
+    onSuccess: () => {
+      setLastSync(Date.now());
+      // Re-seed FullCalendar from server truth after every poll so its internal copy
+      // (which drag/resize mutates optimistically) can never drift from Google Calendar.
+      if (!dragging.current) setSyncVersion((v) => v + 1);
+    },
   });
   const { data: users } = useSWR(["users"], () => api.getUsers(), { refreshInterval: 30000 });
 
@@ -65,9 +72,9 @@ export default function CalendarApp({ token, me }: { token: string; me: AppUser 
         allDay: e.all_day,
         backgroundColor: e.owner_color,
         borderColor: e.owner_color,
-        extendedProps: { ev: e },
+        extendedProps: { ev: e, v: syncVersion },
       })),
-    [events],
+    [events, syncVersion],
   );
 
   const onDatesSet = useCallback((arg: DatesSetArg) => {
@@ -98,8 +105,11 @@ export default function CalendarApp({ token, me }: { token: string; me: AppUser 
           timezone: zone,
         });
         if (!res.ok) {
+          // Put it back, then open the editor at the attempted time: it shows who holds the
+          // slot plus one-click alternatives (the modal re-runs the conflict check on open).
+          const attempted = { start: arg.event.start, end: arg.event.end };
           arg.revert();
-          setToast({ text: res.conflict.message, kind: "err" });
+          setModal({ kind: "edit", event: ev, ...attempted });
         } else {
           setToast({ text: `Moved “${ev.title}”`, kind: "ok" });
         }
@@ -256,6 +266,10 @@ export default function CalendarApp({ token, me }: { token: string; me: AppUser 
             datesSet={onDatesSet}
             select={onSelect}
             eventClick={onEventClick}
+            eventDragStart={() => (dragging.current = true)}
+            eventDragStop={() => (dragging.current = false)}
+            eventResizeStart={() => (dragging.current = true)}
+            eventResizeStop={() => (dragging.current = false)}
             eventDrop={onMove}
             eventResize={onMove}
             eventContent={renderEvent}

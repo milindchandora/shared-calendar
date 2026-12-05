@@ -8,7 +8,8 @@ import { addMinutesWall, browserTz, timezoneOptions, toWallClock, tzShort } from
 
 export type ModalState =
   | { kind: "create"; start: Date; end: Date }
-  | { kind: "edit"; event: CalEvent };
+  // `start`/`end` override the event's own times (used when a drag was rejected for a conflict)
+  | { kind: "edit"; event: CalEvent; start?: Date; end?: Date };
 
 export default function EventModal({
   api,
@@ -26,10 +27,8 @@ export default function EventModal({
 
   const [title, setTitle] = useState(editing?.title ?? "");
   const [tz, setTz] = useState(initialTz);
-  const [start, setStart] = useState(
-    toWallClock(editing ? editing.start : (state as { start: Date }).start, initialTz),
-  );
-  const [end, setEnd] = useState(toWallClock(editing ? editing.end : (state as { end: Date }).end, initialTz));
+  const [start, setStart] = useState(toWallClock(state.start ?? editing!.start, initialTz));
+  const [end, setEnd] = useState(toWallClock(state.end ?? editing!.end, initialTz));
   const [description, setDescription] = useState(editing?.description ?? "");
   const [conflict, setConflict] = useState<ConflictPayload | null>(null);
   const [checking, setChecking] = useState(false);

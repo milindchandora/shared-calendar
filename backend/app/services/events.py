@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import asyncio
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, time, timedelta, timezone
 from typing import Any
 
 from motor.motor_asyncio import AsyncIOMotorDatabase
@@ -121,7 +121,11 @@ async def check_conflicts(
     slots = suggest_slots(start, end - start, busy, tz, now=utcnow(),
                           work_start=s.work_start_hour, work_end=s.work_end_hour)
     message = conflict_message(conflicts, tz)
-    if len(slots) < 2:
+    zone = resolve_tz(tz)
+    work_day_end = datetime.combine(start.astimezone(zone).date(), time(s.work_end_hour), zone)
+    if work_day_end <= utcnow():
+        message += " The working hours of that day have already passed, so no alternative slots can be offered; choose a future time."
+    elif len(slots) < 2:
         message += (" Fewer than 2 free slots remain on that day within working hours "
                     f"({s.work_start_hour}:00–{s.work_end_hour}:00 {tz_label(tz)}).")
     return {
