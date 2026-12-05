@@ -94,7 +94,11 @@ export default function EventModal({
       const res = editing ? await api.updateEvent(editing.id, input) : await api.createEvent(input);
       if (!res.ok) {
         setConflict(res.conflict);
-        setError("Not saved: this time overlaps an existing booking. Pick a free alternative below.");
+        setError(
+          res.conflict.suggestions.length
+            ? "Not saved: this time overlaps an existing booking. Pick a free alternative above."
+            : "Not saved: this time overlaps an existing booking.",
+        );
         return;
       }
       onSaved(editing ? `Updated “${res.event.title}”` : `Created “${res.event.title}”`);

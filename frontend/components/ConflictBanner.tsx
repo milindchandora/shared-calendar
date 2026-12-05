@@ -36,7 +36,11 @@ export default function ConflictBanner({
           </div>
         </>
       ) : (
-        <p className="mt-2">No free slot of this length is left on that day within working hours.</p>
+        <p className="mt-2">
+          {/past/i.test(conflict.message)
+            ? "That day's working hours (9 AM–6 PM) have already passed, so no alternatives can be suggested. Pick a future date."
+            : "No free slot of this length is left on that day within working hours (9 AM–6 PM). Try another day or a shorter duration."}
+        </p>
       )}
     </div>
   );
