@@ -8,6 +8,22 @@ Two Google accounts share one Google Calendar and book time on it from three pla
 
 Every create or edit goes through one **FastAPI backend** (on Railway). The backend checks the shared calendar for overlaps across all users, timezone-aware, says who holds the clashing slot, and suggests free slots inside working hours.
 
+## Demo video
+
+[![Watch the 6-minute demo on YouTube](docs/demo/thumbnail.png)](https://youtu.be/um9ljCa9yco)
+
+**[Watch on YouTube](https://youtu.be/um9ljCa9yco)** (6 min, split screen: Claude Desktop on the left, Google Calendar top right, the web app bottom right). A copy is also in the repo: [`docs/demo/Shared-Calendar-Demo.mp4`](docs/demo/Shared-Calendar-Demo.mp4).
+
+| Time | What happens |
+|---|---|
+| 0:06 | User A adds, edits and removes an event by voice in Claude Desktop |
+| 2:10 | Switch to User B, a different Google account |
+| 2:22 | Cross-user conflict: Claude names who holds the slot and offers free alternatives |
+| 2:52 | User B books a suggested slot (back-to-back is allowed) |
+| 3:35 | User B edits and removes an event by voice |
+| 4:49 | Manual conflict detection in the web app, before saving |
+| 5:50 | Drag-and-drop guard: a conflicting move snaps back |
+
 | | URL |
 |---|---|
 | Web app (Vercel) | https://shared-calendar-tau.vercel.app |
